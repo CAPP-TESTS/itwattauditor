@@ -163,6 +163,32 @@ describe('GrapheneOsAllowlist', () => {
     );
   });
 
+  it('pins an allowed_signers signed with the previous GrapheneOS key', () => {
+    // Rotation proof published at https://grapheneos.org/allowed_signers.ed25519.sig
+    assert.doesNotThrow(() =>
+      verifySshSignature({
+        message: Buffer.from(GRAPHENEOS_ALLOWED_SIGNERS + '\n', 'utf-8'),
+        armoredSignature: readFixture('grapheneos-allowed_signers.ed25519.sig'),
+        allowedSigners: readFixture('grapheneos-allowed_signers.previous'),
+        principal: 'contact@grapheneos.org',
+        namespace: 'factory images',
+      })
+    );
+  });
+
+  it('accepts a list signed with an ECDSA P-521 key', () => {
+    // Fixtures signed with `ssh-keygen -Y sign` and a test only ECDSA P-521 key
+    const allowlist = new GrapheneOsAllowlist({
+      allowedSigners: readFixture('allowed_signers-p521'),
+    });
+    allowlist.apply(
+      readFixture('attestation-p521.json'),
+      readFixture('attestation-p521.json.sig')
+    );
+    assert.equal(allowlist.getTimestamp(), 1761177600);
+    assert.equal(allowlist.getKeys().size, 2);
+  });
+
   it('rejects a list which is not signed by the pinned GrapheneOS key', () => {
     const allowlist = new GrapheneOsAllowlist();
     assert.throws(
