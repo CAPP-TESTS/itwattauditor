@@ -79,7 +79,7 @@ Environment variables:
 | `ANDROID_SIGNATURE_DIGESTS` | for GrapheneOS and the assertions | Comma separated SHA-256 digests (hex, colons allowed) of the app signing certificates. The app shows its digest and can copy it. |
 | `ANDROID_PACKAGE_NAMES` | no | Comma separated package names, `it.capptests.itwattauditor` by default. |
 | `CHALLENGE_TTL_SECONDS` | no | Validity of the challenges, 300 by default. |
-| `GRAPHENEOS_ALLOWED_SIGNERS` | no | Overrides the pinned GrapheneOS `allowed_signers`, after a key rotation. |
+| `GRAPHENEOS_ALLOWED_SIGNERS` | no | Overrides the pinned GrapheneOS `allowed_signers`, after a key rotation: the content of the file, one key per line. Ed25519 and ECDSA (P-256, P-384, P-521) keys are supported. |
 
 ### Deployment on Vercel
 
