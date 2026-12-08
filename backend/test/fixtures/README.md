@@ -23,3 +23,6 @@
   running GrapheneOS 2025110600 (`0_cert_0.der` attested key, `0_cert_1.der` app attest key, `0_cert_2.der`-`0_cert_4.der`
   remotely provisioned intermediates) and the Google root which signs it (`1_google_root_3.der`), copied from
   https://github.com/GrapheneOS/Auditor/tree/main/samples/5, Copyright © 2018-2025 GrapheneOS, MIT license.
+- `aosp-avb-testkey_rsa2048.pub.pem` and `aosp-avb-testkey_rsa4096.pub.pem` are the public keys of the AOSP AVB test keys
+  `testkey_rsa2048.pem` and `testkey_rsa4096.pem` (https://android.googlesource.com/platform/external/avb/+/refs/heads/main/test/data/),
+  used to check the digests of the AVB test key blocklists.

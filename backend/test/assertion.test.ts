@@ -149,6 +149,25 @@ describe('register and assert', () => {
     assert.equal(report.attestedKey.rootOfTrust.verifiedBootKey, '34'.repeat(32));
   });
 
+  it('accepts a verified OS signed with a public AVB test key, with a warning in the report', async () => {
+    const aospTestKey = '22de3994532196f61c039e90260d78a93a4c57362c7e789be928036e80b77c8c';
+    const { response } = await registerDevice((challenge) =>
+      stockParams({ challenge, verifiedBootKey: aospTestKey })
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.body.ok, true);
+    const report = response.body.report as { warnings: string[] };
+    assert.deepEqual(report.warnings, [
+      `VerifiedBootKey of the verified OS is a public AOSP test key (external/avb/test/data/testkey_rsa2048.pem): ${aospTestKey}`,
+    ]);
+  });
+
+  it('reports no warnings for a verified OS signed with another key', async () => {
+    const { response } = await registerDevice((challenge) => stockParams({ challenge }));
+    assert.equal(response.status, 200);
+    assert.deepEqual((response.body.report as { warnings: string[] }).warnings, []);
+  });
+
   it('rejects a registration with a challenge not issued by the server', async () => {
     const attestation = await createAttestation(root, grapheneOsParams());
     const response = await register(
