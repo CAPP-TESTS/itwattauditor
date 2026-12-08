@@ -41,6 +41,8 @@ Fallback checks of the assertions, as in the Wallet Provider :
 
 Every response includes a readable **report** of the attestation records (security level, root of trust, patch levels, app id, attest key), also when the verification fails, to diagnose the rejected devices.
 
+The report also lists **warnings**, which don't change the result but flag what the io-wallet Wallet Provider would reject, with the same reason. Currently: a verified (green) or self-signed (yellow) OS whose verified boot key is a public AVB test key, of AOSP or of a manufacturer (`backend/src/avbTestKeys.ts`, aligned with io-wallet), e.g. `VerifiedBootKey of the verified OS is a public AOSP test key (external/avb/test/data/testkey_rsa2048.pem): 22de3994…`. The Local attestation export doesn't go through the backend, so it has no warnings.
+
 ----------
 
 ## Exporting the attestation chains

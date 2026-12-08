@@ -1,4 +1,5 @@
 import { X509Certificate } from 'crypto';
+import { checkAvbTestKeys } from './avbTestKeys';
 import { findAttestationRecords, SecurityLevel, VerifiedBootState, type AttestationRecord } from './keyDescription';
 
 const SECURITY_LEVELS: Record<number, string> = {
@@ -50,6 +51,25 @@ export const describeRecord = (record: AttestationRecord) => ({
 });
 
 /**
+ * Collects the warnings about an attestation record which don't affect the result of the test app, but
+ * that the io-wallet Wallet Provider would reject, with the same reason:
+ * - the verified boot key of a verified or self-signed OS is a public AVB test key, see {@link checkAvbTestKeys}.
+ * @param record - The attestation record of the attested key.
+ * @returns the warnings, empty if there are none.
+ */
+export const collectWarnings = (record: AttestationRecord): string[] => {
+  const rootOfTrust = record.rootOfTrust;
+  const os =
+    rootOfTrust?.verifiedBootState === VerifiedBootState.verified
+      ? 'verified'
+      : rootOfTrust?.verifiedBootState === VerifiedBootState.selfSigned
+        ? 'self-signed'
+        : undefined;
+  const avbTestKey = rootOfTrust && os && checkAvbTestKeys(os, rootOfTrust.verifiedBootKey);
+  return avbTestKey ? [avbTestKey] : [];
+};
+
+/**
  * Describes a certificate chain and its attestation records for the test reports. It never throws, so
  * that the report is available also when the verification fails.
  * @param x509Chain - The certificate chain.
@@ -70,6 +90,7 @@ export const describeChain = (x509Chain: X509Certificate[]) => {
       certificates,
       attestedKey: describeRecord(leaf.record),
       attestKey: attestKey ? describeRecord(attestKey.record) : undefined,
+      warnings: collectWarnings(leaf.record),
     };
   } catch (e) {
     return { certificates, parseError: e instanceof Error ? e.message : `${e}` };
