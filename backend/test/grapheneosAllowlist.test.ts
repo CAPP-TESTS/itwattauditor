@@ -143,17 +143,44 @@ describe('GrapheneOsAllowlist', () => {
     assert.equal(allowlist.getTimestamp(), 0);
   });
 
-  it('verifies the real list signed by GrapheneOS with the pinned key', () => {
+  it('verifies the real list signed by GrapheneOS with the ECDSA P-521 key', () => {
     const allowlist = new GrapheneOsAllowlist();
     allowlist.apply(
       readFixture('grapheneos-attestation.json'),
       readFixture('grapheneos-attestation.json.sig')
     );
-    assert.equal(allowlist.getTimestamp(), 1776709772);
+    assert.equal(allowlist.getTimestamp(), 1796854324);
     assert.deepEqual(
       [...allowlist.getKeys()].sort(),
       [...GRAPHENEOS_ALLOWLIST_SNAPSHOT.verifiedBootKeys].sort()
     );
+  });
+
+  it('verifies the previous real list signed by GrapheneOS with the Ed25519 key', () => {
+    const allowlist = new GrapheneOsAllowlist();
+    allowlist.apply(
+      readFixture('grapheneos-attestation-ed25519.json'),
+      readFixture('grapheneos-attestation-ed25519.json.sig')
+    );
+    assert.equal(allowlist.getTimestamp(), 1776709772);
+    assert.equal(allowlist.getKeys().size, 21);
+  });
+
+  it('rejects a downgrade to the previous real list', () => {
+    const allowlist = new GrapheneOsAllowlist();
+    allowlist.apply(
+      readFixture('grapheneos-attestation.json'),
+      readFixture('grapheneos-attestation.json.sig')
+    );
+    assert.throws(
+      () =>
+        allowlist.apply(
+          readFixture('grapheneos-attestation-ed25519.json'),
+          readFixture('grapheneos-attestation-ed25519.json.sig')
+        ),
+      /downgrade/
+    );
+    assert.equal(allowlist.getTimestamp(), 1796854324);
   });
 
   it('pins the GrapheneOS allowed_signers published by GrapheneOS', () => {
@@ -164,14 +191,14 @@ describe('GrapheneOsAllowlist', () => {
   });
 
   it('pins an allowed_signers signed with the previous GrapheneOS key', () => {
-    // Rotation proof published at https://grapheneos.org/allowed_signers.ed25519.sig
+    // Rotation proof published at https://grapheneos.org/allowed_signers.ed25519.sig (2026-12-08)
     assert.doesNotThrow(() =>
       verifySshSignature({
         message: Buffer.from(GRAPHENEOS_ALLOWED_SIGNERS + '\n', 'utf-8'),
         armoredSignature: readFixture('grapheneos-allowed_signers.ed25519.sig'),
         allowedSigners: readFixture('grapheneos-allowed_signers.previous'),
         principal: 'contact@grapheneos.org',
-        namespace: 'factory images',
+        namespace: 'allowed signers',
       })
     );
   });
