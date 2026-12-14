@@ -48,14 +48,27 @@ export const AOSP_AVB_TEST_KEYS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * Test keys of SoC and device manufacturers whose private key has been published, as collected by
- * NCC Group in https://github.com/nccgroup/test_avb_key (sample/aosp/external/avb/test/data/).
+ * Test keys of SoC and device manufacturers:
+ * - keys whose private key has been published, as collected by NCC Group in
+ *   https://github.com/nccgroup/test_avb_key (sample/aosp/external/avb/test/data/);
+ * - default keys of the MediaTek SDK, compiled into the lk bootloader of devices of several manufacturers
+ *   (e.g. Volla, Gigaset, Teracube): the keys of the two sample secure boot certificates
+ *   (O=Mediatek, ST=Some-State, C=AU, valid 2015-2035) and the key stored next to the AOSP
+ *   testkey_rsa2048. They are not production keys, even if their private key isn't known to be public.
+ *   A Volla device attested the SHA-256 of the modulus of one of them as its verified boot key, instead
+ *   of the SHA-256 of the AVB public key, so both digests are listed for each key.
  */
 export const MANUFACTURER_AVB_TEST_KEYS: ReadonlyMap<string, string> = new Map([
   ['cf2f0bc143c118fe0075574ae952bac295b99045c2b2557566f176f48644da5f', 'OnePlus testkey_rsa4096_oneplus.pem'],
   ['dbf708886f651c2f87872822862da5557a7b04b2be6e72d4534780279a2f8116', 'OnePlus testkey_rsa2048_oneplus.pem'],
   ['ec2647574df2ea01127ee210f838965daa884e61888c49bbf6a9c59457f46b89', 'Realtek testkey_rsa4096_realtek.pem'],
   ['f2cfc4f17ccc67ac11e6223ca6a2594decf865603aed8895adb68c868e77ee47', 'NCC Group sign_key.pem'],
+  ['954506898e657db57921882d53c45baac7d6ebc283f95e3f36c842187e4f207a', 'MediaTek SDK sample certificate key 1 (AVB public key)'],
+  ['9af8a28bf1096b58751ab5ef5f696c5df3050124bb9fec51bd9bf190d04c618f', 'MediaTek SDK sample certificate key 1 (modulus)'],
+  ['198fa0ddde147c292e431c363da9c18a814a4770544a19894a2d38e2d7b1300d', 'MediaTek SDK sample certificate key 2 (AVB public key)'],
+  ['952a0d4b2ce11a057b3da1ba63105da1e4b5e52efab0cb16557ed267370e9506', 'MediaTek SDK sample certificate key 2 (modulus)'],
+  ['30ff3647a550f8cb83ddaa715e24acbd5e5014090daea0792147b8123b25b2a8', 'MediaTek lk default key (AVB public key)'],
+  ['2c2b2aac2ee0910798fee7b3a95c1ebb3f95c34475c043a676361d282acaaf45', 'MediaTek lk default key (modulus)'],
 ]);
 
 /**

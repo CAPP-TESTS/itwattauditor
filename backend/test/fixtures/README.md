@@ -28,3 +28,6 @@
 - `aosp-avb-testkey_rsa2048.pub.pem` and `aosp-avb-testkey_rsa4096.pub.pem` are the public keys of the AOSP AVB test keys
   `testkey_rsa2048.pem` and `testkey_rsa4096.pem` (https://android.googlesource.com/platform/external/avb/+/refs/heads/main/test/data/),
   used to check the digests of the AVB test key blocklists.
+- `mediatek-*.pub.pem` are the MediaTek SDK default public keys found in the lk bootloader of the Volla devices: the keys of
+  the two sample secure boot certificates and, with exponent 65537 as only its modulus is stored, the key next to the
+  AOSP `testkey_rsa2048`.
