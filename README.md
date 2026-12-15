@@ -43,6 +43,14 @@ Every response includes a readable **report** of the attestation records (securi
 
 The report also lists **warnings**, which don't change the result but flag what the io-wallet Wallet Provider would reject, with the same reason. Currently: a verified (green) or self-signed (yellow) OS whose verified boot key is a public AVB test key, of AOSP or of a manufacturer (`backend/src/avbTestKeys.ts`, aligned with io-wallet), e.g. `VerifiedBootKey of the verified OS is a public AOSP test key (external/avb/test/data/testkey_rsa2048.pem): 22de3994…`. The Local attestation export doesn't go through the backend, so it has no warnings.
 
+The report also describes the **provenance of the chain** (`chain`, `backend/src/chainInfo.ts`), which doesn't change the result either:
+
+- `rootType`: `rkp` when the attestation key has been issued by the Google Remote Key Provisioning servers ("Droid CA" intermediates), `factory` when it has been injected in the factory (keybox) and is signed by the manufacturer's intermediates;
+- `rootKey`: the Google root which signs the chain, `google-rsa-4096` or `google-ec-p384` ("Key Attestation CA1");
+- `intermediateCaSpkiSha256`: the SHA-256 of the SubjectPublicKeyInfo of the first certificate above the attestation records. With a factory provisioned key it is the batch certificate, shared by a model or a production batch, so it can be listed per device; with RKP it is specific to the device and rotates. Every certificate of the report also has its `spkiSha256`;
+- `provisioningInfo`: the RKP provisioning information extension (`1.3.6.1.4.1.11129.2.1.30`, CBOR), with the manufacturer registered with the RKP servers and, in the `build` map, their evaluation of the running build: `APPROVED` with the verified boot hash and the fingerprint of the build for the stock OSes, `NOT_APPROVED` without them for the custom OSes (e.g. GrapheneOS, /e/OS). The names of the `build` fields are inferred from real chains; the whole map is kept in `raw`;
+- `provisioningInfoBootHashMatches`: whether the approved verified boot hash is the one attested by the leaf.
+
 ----------
 
 ## Exporting the attestation chains

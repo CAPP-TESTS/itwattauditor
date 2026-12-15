@@ -1,5 +1,6 @@
 import { X509Certificate } from 'crypto';
 import { checkAvbTestKeys } from './avbTestKeys';
+import { describeProvenance, spkiSha256 } from './chainInfo';
 import { findAttestationRecords, SecurityLevel, VerifiedBootState, type AttestationRecord } from './keyDescription';
 
 const SECURITY_LEVELS: Record<number, string> = {
@@ -71,7 +72,8 @@ export const collectWarnings = (record: AttestationRecord): string[] => {
 
 /**
  * Describes a certificate chain and its attestation records for the test reports. It never throws, so
- * that the report is available also when the verification fails.
+ * that the report is available also when the verification fails. The provenance of the chain
+ * (`rkp` or `factory` root type, batch CA, RKP provisioning information) is described by {@link describeProvenance}.
  * @param x509Chain - The certificate chain.
  * @returns the description of the chain.
  */
@@ -83,6 +85,7 @@ export const describeChain = (x509Chain: X509Certificate[]) => {
     validFrom: new Date(c.validFrom).toISOString(),
     validTo: new Date(c.validTo).toISOString(),
     publicKeyType: c.publicKey.asymmetricKeyType,
+    spkiSha256: spkiSha256(c),
   }));
   try {
     const { leaf, attestKey } = findAttestationRecords(x509Chain);
@@ -90,6 +93,11 @@ export const describeChain = (x509Chain: X509Certificate[]) => {
       certificates,
       attestedKey: describeRecord(leaf.record),
       attestKey: attestKey ? describeRecord(attestKey.record) : undefined,
+      chain: describeProvenance(
+        x509Chain,
+        attestKey ? 2 : 1,
+        leaf.record.rootOfTrust?.verifiedBootHash
+      ),
       warnings: collectWarnings(leaf.record),
     };
   } catch (e) {
