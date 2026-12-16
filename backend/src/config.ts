@@ -1,5 +1,6 @@
 import * as crypto from 'crypto';
 import { GrapheneOsAllowlist } from './grapheneosAllowlist';
+import { IodeOsAllowlist } from './iodeosAllowlist';
 
 /**
  * Configuration read from the environment variables, see the README.
@@ -72,4 +73,20 @@ export const getGrapheneOsAllowlist = async () => {
   });
   await grapheneOsAllowlist.ensureFresh();
   return grapheneOsAllowlist;
+};
+
+let iodeOsAllowlist: IodeOsAllowlist | undefined;
+
+/**
+ * Gets the iodéOS allowlist of the serverless instance, refreshed at most every 24 hours.
+ * IODEOS_MINISIGN_PUBLIC_KEY optionally overrides the pinned iodé minisign public key.
+ * @returns the {@link IodeOsAllowlist}.
+ */
+export const getIodeOsAllowlist = async () => {
+  iodeOsAllowlist ??= new IodeOsAllowlist({
+    publicKey: process.env.IODEOS_MINISIGN_PUBLIC_KEY || undefined,
+    timeoutMs: 5000,
+  });
+  await iodeOsAllowlist.ensureFresh();
+  return iodeOsAllowlist;
 };
