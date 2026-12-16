@@ -1,5 +1,5 @@
 import * as crypto from 'crypto';
-import { getConfig, getGrapheneOsAllowlist, type Config } from './config';
+import { getConfig, getGrapheneOsAllowlist, getIodeOsAllowlist, type Config } from './config';
 import { describeChain } from './report';
 import {
   issueChallenge,
@@ -31,15 +31,26 @@ export type ServiceDeps = {
   now?: () => number;
 };
 
+/**
+ * Gets the signed allowlists of the self-signed OSes, unless the verified boot keys are injected
+ * (by the tests), so that no download is made.
+ */
+const getAllowlists = async (resolved: ServiceDeps) =>
+  resolved.verificationOptions?.trustedSelfSignedBootKeys
+    ? {}
+    : {
+        grapheneOs: await getGrapheneOsAllowlist(),
+        iodeOs: await getIodeOsAllowlist(),
+      };
+
 const getDeps = async (deps?: ServiceDeps) => {
   const resolved = deps ?? { config: getConfig() };
-  const allowlist = resolved.verificationOptions?.trustedSelfSignedBootKeys
-    ? undefined
-    : await getGrapheneOsAllowlist();
+  const { grapheneOs, iodeOs } = await getAllowlists(resolved);
   const options: Omit<AttestationVerificationOptions, 'challenge'> = {
     packageNames: resolved.config.packageNames,
     signatureDigests: resolved.config.signatureDigests,
-    trustedSelfSignedBootKeys: allowlist?.getKeys() ?? new Set(),
+    trustedSelfSignedBootKeys: grapheneOs?.getKeys() ?? new Set(),
+    iodeOsBootKeys: iodeOs?.getKeys() ?? new Set(),
     ...resolved.verificationOptions,
   };
   return { ...resolved, options, now: resolved.now ?? Date.now };
@@ -200,9 +211,7 @@ export const assert = async (
  */
 export const getStatus = async (deps?: ServiceDeps): Promise<JsonResponse> => {
   const resolved = deps ?? { config: getConfig() };
-  const allowlist = resolved.verificationOptions?.trustedSelfSignedBootKeys
-    ? undefined
-    : await getGrapheneOsAllowlist();
+  const { grapheneOs, iodeOs } = await getAllowlists(resolved);
   return {
     status: 200,
     body: {
@@ -210,9 +219,13 @@ export const getStatus = async (deps?: ServiceDeps): Promise<JsonResponse> => {
       packageNames: resolved.config.packageNames,
       signatureDigests: resolved.config.signatureDigests,
       challengeTtlSeconds: resolved.config.challengeTtlSeconds,
-      grapheneOsAllowlist: allowlist && {
-        timestamp: allowlist.getTimestamp(),
-        keys: allowlist.getKeys().size,
+      grapheneOsAllowlist: grapheneOs && {
+        timestamp: grapheneOs.getTimestamp(),
+        keys: grapheneOs.getKeys().size,
+      },
+      iodeOsAllowlist: iodeOs && {
+        timestamp: iodeOs.getTimestamp(),
+        keys: iodeOs.getKeys().size,
       },
     },
   };

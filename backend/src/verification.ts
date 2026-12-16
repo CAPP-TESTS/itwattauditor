@@ -85,8 +85,8 @@ export type AttestationVerificationOptions = AttestationPolicy & {
    */
   pinnedAttestKey?: crypto.KeyObject;
   /**
-   * Whether devices running a self-signed OS (GrapheneOS) must use an app attest key, true by default.
-   * All the devices supported by GrapheneOS support app attest keys, which allow to pin the device.
+   * Whether devices running a self-signed OS (GrapheneOS, iodéOS) must use an app attest key, true by
+   * default. App attest keys allow to pin the device, as the verified boot key identifies the OS only.
    */
   requireAttestKeyForSelfSigned?: boolean;
 };
@@ -200,7 +200,7 @@ const verifyAttestKeyPinning = (
       throw new AttestationPolicyError('Attest key challenge mismatch');
     }
   } else if (
-    os === 'grapheneos' &&
+    os !== 'stock' &&
     (options.requireAttestKeyForSelfSigned ?? true)
   ) {
     throw new AttestationPolicyError(
