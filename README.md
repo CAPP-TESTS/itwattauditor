@@ -43,6 +43,12 @@ Every response includes a readable **report** of the attestation records (securi
 
 The report also lists **warnings**, which don't change the result but flag what the io-wallet Wallet Provider would reject, with the same reason. Currently: a verified (green) or self-signed (yellow) OS whose verified boot key is a public AVB test key, of AOSP or of a manufacturer (`backend/src/avbTestKeys.ts`, aligned with io-wallet), e.g. `VerifiedBootKey of the verified OS is a public AOSP test key (external/avb/test/data/testkey_rsa2048.pem): 22de3994…`. The Local attestation export doesn't go through the backend, so it has no warnings.
 
+The report also warns about **inconsistencies between the attestation records and the provenance of the chain**, typical of an attestation forged in software with a key issued by the Remote Key Provisioning (RKP) servers to another device (`collectConsistencyWarnings` in `backend/src/report.ts`). They are warnings only, to assess them before turning them into checks without rejecting the stock builds that the RKP servers have not approved yet:
+
+- a Keymaster record (attestation version below 100) in a chain issued by RKP, which requires KeyMint;
+- a verified boot state different from the one recorded by the RKP servers when the key was provisioned (`provisionedVerifiedBootState`, e.g. `orange` for an unlocked bootloader);
+- a verified (green) state with a build `NOT_APPROVED` by the RKP servers: not a certified stock build, so either a custom OS whose key belongs in an m2m allowlist (e.g. /e/OS) or a forged attestation.
+
 The report also describes the **provenance of the chain** (`chain`, `backend/src/chainInfo.ts`), which doesn't change the result either:
 
 - `rootType`: `rkp` when the attestation key has been issued by the Google Remote Key Provisioning servers ("Droid CA" intermediates), `factory` when it has been injected in the factory (keybox) and is signed by the manufacturer's intermediates;
@@ -50,6 +56,7 @@ The report also describes the **provenance of the chain** (`chain`, `backend/src
 - `intermediateCaSpkiSha256`: the SHA-256 of the SubjectPublicKeyInfo of the first certificate above the attestation records. With a factory provisioned key it is the batch certificate, shared by a model or a production batch, so it can be listed per device; with RKP it is specific to the device and rotates. Every certificate of the report also has its `spkiSha256`;
 - `provisioningInfo`: the RKP provisioning information extension (`1.3.6.1.4.1.11129.2.1.30`, CBOR), with the manufacturer registered with the RKP servers and, in the `build` map, their evaluation of the running build: `APPROVED` with the verified boot hash and the fingerprint of the build for the stock OSes, `NOT_APPROVED` without them for the custom OSes (e.g. GrapheneOS, /e/OS). The names of the `build` fields are inferred from real chains; the whole map is kept in `raw`;
 - `provisioningInfoBootHashMatches`: whether the approved verified boot hash is the one attested by the leaf.
+- `provisioningInfo.provisionedPatchLevel` and `provisioningInfo.provisionedVerifiedBootState`: the fields 7 and 8 of the extension, a patch level and the verified boot state recorded by the RKP servers when the key was provisioned (names inferred from a single chain).
 
 ----------
 

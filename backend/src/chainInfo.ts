@@ -129,6 +129,16 @@ export type ProvisioningInfo = {
     /** Field 5.6: the form factor of the device, e.g. `PHONE`. */
     formFactor?: CborValue;
   };
+  /**
+   * Field 7: a patch level (YYYYMMDD) recorded by the RKP servers when the key was provisioned.
+   * Inferred from a single chain, where it differs from the attested patch levels.
+   */
+  provisionedPatchLevel?: CborValue;
+  /**
+   * Field 8: the verified boot state (`green`, `yellow`, `orange`) recorded by the RKP servers when the key
+   * was provisioned. Inferred from a single chain (`orange`), see {@link describeProvenance}.
+   */
+  provisionedVerifiedBootState?: CborValue;
   /** The whole decoded map, so that unknown fields are not lost. */
   raw: CborValue;
 };
@@ -159,6 +169,8 @@ export const parseProvisioningInfo = (value: Buffer): ProvisioningInfo => {
       fingerprint: build['4'],
       formFactor: build['6'],
     },
+    provisionedPatchLevel: map['7'],
+    provisionedVerifiedBootState: map['8'],
     raw,
   };
 };

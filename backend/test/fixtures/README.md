@@ -35,3 +35,7 @@
   registration chains exported by ITW Att Auditor: a Fairphone 6 running /e/OS 4.5.1 (TEE, RKP, `NOT_APPROVED`), a Pixel 9 Pro XL
   running the stock OS (StrongBox, RKP, `APPROVED` with the verified boot hash of the build) and a moto g71 5G running the stock OS
   (TEE, factory provisioned key rooted at the RSA root). They are used to check the provenance described in the reports.
+- `xiaomi-raphael-evolutionx-km41-rkp-forged.pem` is a real registration chain exported by ITW Att Auditor on a Xiaomi Mi 9T Pro
+  running Evolution X (Android 17), accepted by the backend as a stock OS: a Keymaster 4.1 record (locked, verified, unknown key)
+  signed by a key issued by RKP to a Xiaomi device whose provisioning information records `NOT_APPROVED` and `orange`.
+  It is used to check the consistency warnings.

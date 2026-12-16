@@ -4,8 +4,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { X509Certificate } from 'crypto';
 import { decodeCbor, describeProvenance, parseProvisioningInfo } from '../src/chainInfo';
-import { describeChain } from '../src/report';
-import { FIXTURES_DIR } from './helpers';
+import { SecurityLevel, VerifiedBootState } from '@peculiar/asn1-android';
+import { collectConsistencyWarnings, describeChain } from '../src/report';
+import { FIXTURES_DIR, GRAPHENEOS_BOOT_KEY } from './helpers';
 
 const readChain = (name: string) =>
   (
@@ -150,5 +151,103 @@ describe('describeChain', () => {
     const report = describeChain(readChain('google-komodo-sb-ec-rkp-approved.pem'));
     assert.ok('chain' in report);
     assert.equal(report.chain?.provisioningInfoBootHashMatches, true);
+  });
+});
+
+describe('collectConsistencyWarnings', () => {
+  const warningsOf = (name: string) => {
+    const { warnings } = describeChain(readChain(name));
+    assert.ok(warnings, 'the chain must be parsed');
+    return warnings;
+  };
+
+  it('flags the three inconsistencies of an attestation forged with a key issued by RKP', () => {
+    const warnings = warningsOf('xiaomi-raphael-evolutionx-km41-rkp-forged.pem');
+    assert.equal(warnings.length, 3);
+    assert.match(warnings[0] ?? '', /^Keymaster attestation record \(attestation version 4\)/);
+    assert.match(warnings[1] ?? '', /green \(bootloader locked\), but the RKP servers recorded orange/);
+    assert.match(warnings[2] ?? '', /build NOT_APPROVED by the RKP servers.*50d9bd0e/);
+  });
+
+  it('reads the provisioned patch level and verified boot state of the forged attestation', () => {
+    const info = describeProvenance(readChain('xiaomi-raphael-evolutionx-km41-rkp-forged.pem'), 1);
+    assert.equal(info.provisioningInfo?.manufacturer, 'Xiaomi');
+    assert.equal(info.provisioningInfo?.provisionedPatchLevel, 20260501);
+    assert.equal(info.provisioningInfo?.provisionedVerifiedBootState, 'orange');
+  });
+
+  it('flags only the not approved build of a custom OS in green state', () => {
+    const warnings = warningsOf('fairphone-fp6-eos-tee-ec-rkp.pem');
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0] ?? '', /build NOT_APPROVED.*9ba0f20d/);
+  });
+
+  it('does not flag an approved stock build, nor a factory provisioned key', () => {
+    assert.deepEqual(warningsOf('google-komodo-sb-ec-rkp-approved.pem'), []);
+    assert.deepEqual(warningsOf('motorola-g71-tee-rsa-factory.pem'), []);
+    assert.deepEqual(warningsOf('google-caiman-tee-ec-rkp.pem'), []);
+  });
+
+  it('does not flag a not approved build in self-signed (yellow) state', () => {
+    const chain = describeProvenance(readChain('fairphone-fp6-eos-tee-ec-rkp.pem'), 2);
+    const record = {
+      attestationVersion: 300,
+      attestationSecurityLevel: SecurityLevel.trustedEnvironment,
+      keymasterVersion: 300,
+      keymasterSecurityLevel: SecurityLevel.trustedEnvironment,
+      attestationChallenge: Buffer.from('challenge'),
+      rootOfTrust: {
+        verifiedBootKey: GRAPHENEOS_BOOT_KEY,
+        deviceLocked: true,
+        verifiedBootState: VerifiedBootState.selfSigned,
+      },
+    };
+    assert.deepEqual(collectConsistencyWarnings([record], chain), []);
+  });
+
+  it('compares the provisioned verified boot state case insensitively and only when it is known', () => {
+    const chain = describeProvenance(readChain('xiaomi-raphael-evolutionx-km41-rkp-forged.pem'), 1);
+    const record = {
+      attestationVersion: 300,
+      attestationSecurityLevel: SecurityLevel.trustedEnvironment,
+      keymasterVersion: 300,
+      keymasterSecurityLevel: SecurityLevel.trustedEnvironment,
+      attestationChallenge: Buffer.from('challenge'),
+      rootOfTrust: {
+        verifiedBootKey: '00'.repeat(32),
+        deviceLocked: false,
+        verifiedBootState: VerifiedBootState.unverified,
+      },
+    };
+    const withUpperCase = {
+      ...chain,
+      provisioningInfo: chain.provisioningInfo && {
+        ...chain.provisioningInfo,
+        provisionedVerifiedBootState: 'ORANGE',
+      },
+    };
+    assert.deepEqual(collectConsistencyWarnings([record], withUpperCase), []);
+    const unknown = {
+      ...chain,
+      provisioningInfo: chain.provisioningInfo && {
+        ...chain.provisioningInfo,
+        provisionedVerifiedBootState: undefined,
+      },
+    };
+    assert.deepEqual(collectConsistencyWarnings([record], unknown), []);
+  });
+
+  it('flags a Keymaster record of the app attest key too', () => {
+    const chain = describeProvenance(readChain('google-komodo-sb-ec-rkp-approved.pem'), 2);
+    const base = {
+      attestationSecurityLevel: SecurityLevel.strongBox,
+      keymasterSecurityLevel: SecurityLevel.strongBox,
+      attestationChallenge: Buffer.from('challenge'),
+    };
+    const leaf = { ...base, attestationVersion: 300, keymasterVersion: 300 };
+    const attestKey = { ...base, attestationVersion: 4, keymasterVersion: 41 };
+    const warnings = collectConsistencyWarnings([leaf, attestKey], chain);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0] ?? '', /attestation version 4/);
   });
 });
