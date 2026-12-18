@@ -292,8 +292,18 @@ export const verifyAssertion = async (
 };
 
 /**
- * Verifies that the certificates are valid at the given time, that each certificate is signed by the
- * next one and that the last one is signed by a trusted root.
+ * Whether a certificate is valid at the given time.
+ */
+export const isValidAt = (certificate: X509Certificate, now: Date) =>
+  new Date(certificate.validFrom) <= now && now <= new Date(certificate.validTo);
+
+/**
+ * Verifies that the intermediate certificates are valid at the given time, that each certificate is
+ * signed by the next one and that the last one is signed by a trusted root.
+ * The validity of the leaf and of the root is not enforced, as in io-wallet: the root is trusted by its
+ * public key, so the old Google RSA root certificate sent by many devices, expired on 2026-05-24 but with
+ * the same key of the current ones, is accepted; the dates of the leaf come from the device clock or are
+ * fixed by KeyMint. Their validity is reported as a warning instead, see {@link collectValidityWarnings}.
  * X509Certificate.checkIssued is not used as it applies the OpenSSL web PKI checks, which reject valid
  * Android attestation chains: e.g. the certificate of an app attest key has a non standard key usage.
  */
@@ -303,10 +313,12 @@ const validateIssuance = (
   now: Date
 ) => {
   if (x509Chain.length === 0) throw new Error('No certificates provided');
-  const datesValid = x509Chain.every(
-    (c) => new Date(c.validFrom) <= now && now <= new Date(c.validTo)
-  );
-  if (!datesValid) throw new Error('Certificates expired or not yet valid');
+  const intermediatesValid = x509Chain
+    .slice(1, -1)
+    .every((c) => isValidAt(c, now));
+  if (!intermediatesValid) {
+    throw new Error('Intermediate certificates expired or not yet valid');
+  }
   for (let i = 0; i < x509Chain.length - 1; i++) {
     const subject = x509Chain[i]!;
     const issuer = x509Chain[i + 1]!;

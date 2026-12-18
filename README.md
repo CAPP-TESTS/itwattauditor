@@ -43,6 +43,8 @@ Every response includes a readable **report** of the attestation records (securi
 
 The report also lists **warnings**, which don't change the result but flag what the io-wallet Wallet Provider would reject, with the same reason. Currently: a verified (green) or self-signed (yellow) OS whose verified boot key is a public AVB test key, of AOSP or of a manufacturer (`backend/src/avbTestKeys.ts`, aligned with io-wallet), e.g. `VerifiedBootKey of the verified OS is a public AOSP test key (external/avb/test/data/testkey_rsa2048.pem): 22de3994…`. The Local attestation export doesn't go through the backend, so it has no warnings.
 
+The validity of the leaf and of the root certificate is not enforced, as in io-wallet, and is reported as a warning instead: the root is trusted by its public key (many devices still send the old Google RSA root certificate, expired on 2026-05-24 but with the same key of the current ones) and the dates of the leaf come from the device clock or are fixed by KeyMint. The intermediate certificates must be valid.
+
 The report also warns about **inconsistencies between the attestation records and the provenance of the chain**, typical of an attestation forged in software with a key issued by the Remote Key Provisioning (RKP) servers to another device (`collectConsistencyWarnings` in `backend/src/report.ts`). They are warnings only, to assess them before turning them into checks without rejecting the stock builds that the RKP servers have not approved yet:
 
 - a Keymaster record (attestation version below 100) in a chain issued by RKP, which requires KeyMint;
