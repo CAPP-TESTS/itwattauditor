@@ -43,3 +43,7 @@
   on 2026-12-16 at https://gitlab.iode.tech/ota/ota/-/tree/master/signing: the list of 17 verified boot keys of the relockable
   iodéOS devices, its minisign signature and the minisign key which signs the iodéOS builds (key id 2AFE61744C9B190C, signed
   with the OpenPGP key of dev@iode.tech). Do not reformat these files, otherwise the signature becomes invalid.
+- `google-oriole-iodeos-sb-factory-expired-root.pem` is a real registration chain exported by ITW Att Auditor on a Pixel 6 running
+  iodéOS (StrongBox, factory provisioned key), which ends with the old Google RSA root certificate (serial e8fa196314d2fa18,
+  expired on 2026-05-24). `google-sunfish-leaf-device-clock.pem` is the leaf of a Pixel 4a (Keymaster 4), whose validity starts
+  at the device time of the key generation. They are used to check the validity warnings.

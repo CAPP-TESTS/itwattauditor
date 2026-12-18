@@ -136,14 +136,47 @@ export const collectConsistencyWarnings = (
   return warnings;
 };
 
+const isValidAt = (certificate: X509Certificate, now: Date) =>
+  new Date(certificate.validFrom) <= now && now <= new Date(certificate.validTo);
+
+const formatValidity = (certificate: X509Certificate) =>
+  `${new Date(certificate.validFrom).toISOString()} - ${new Date(certificate.validTo).toISOString()}`;
+
+/**
+ * Collects the warnings about the validity of the leaf and of the root certificate. They don't affect
+ * the result, as in io-wallet: the root is trusted by its public key (e.g. the old Google RSA root
+ * certificate, expired on 2026-05-24, has the same key of the current ones) and the dates of the leaf
+ * come from the device clock or are fixed by KeyMint. The intermediate certificates are enforced.
+ * @param x509Chain - The certificate chain.
+ * @param now - The verification time.
+ * @returns the warnings, empty if there are none.
+ */
+export const collectValidityWarnings = (x509Chain: X509Certificate[], now: Date): string[] => {
+  const warnings: string[] = [];
+  const leaf = x509Chain[0];
+  const root = x509Chain.length > 1 ? x509Chain[x509Chain.length - 1] : undefined;
+  if (leaf && !isValidAt(leaf, now)) {
+    warnings.push(
+      `Attested key certificate not valid at the verification time (${formatValidity(leaf)}): accepted, as by io-wallet, since its dates come from the device`
+    );
+  }
+  if (root && !isValidAt(root, now)) {
+    warnings.push(
+      `Root certificate not valid at the verification time (${formatValidity(root)}): accepted, as by io-wallet, since the root is trusted by its public key`
+    );
+  }
+  return warnings;
+};
+
 /**
  * Describes a certificate chain and its attestation records for the test reports. It never throws, so
  * that the report is available also when the verification fails. The provenance of the chain
  * (`rkp` or `factory` root type, batch CA, RKP provisioning information) is described by {@link describeProvenance}.
  * @param x509Chain - The certificate chain.
+ * @param now - The verification time, for the validity warnings.
  * @returns the description of the chain.
  */
-export const describeChain = (x509Chain: X509Certificate[]) => {
+export const describeChain = (x509Chain: X509Certificate[], now = new Date()) => {
   const certificates = x509Chain.map((c) => ({
     subject: c.subject,
     issuer: c.issuer,
@@ -166,9 +199,17 @@ export const describeChain = (x509Chain: X509Certificate[]) => {
       attestedKey: describeRecord(leaf.record),
       attestKey: attestKey ? describeRecord(attestKey.record) : undefined,
       chain,
-      warnings: [...collectWarnings(leaf.record), ...collectConsistencyWarnings(records, chain)],
+      warnings: [
+        ...collectValidityWarnings(x509Chain, now),
+        ...collectWarnings(leaf.record),
+        ...collectConsistencyWarnings(records, chain),
+      ],
     };
   } catch (e) {
-    return { certificates, parseError: e instanceof Error ? e.message : `${e}` };
+    return {
+      certificates,
+      parseError: e instanceof Error ? e.message : `${e}`,
+      warnings: collectValidityWarnings(x509Chain, now),
+    };
   }
 };

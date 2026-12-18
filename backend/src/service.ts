@@ -93,7 +93,7 @@ export const register = async (
   } catch (e) {
     return { status: 400, body: { ok: false, error: errorMessage(e) } };
   }
-  const report = describeChain(chain);
+  const report = describeChain(chain, new Date(now()));
   try {
     const verified = await verifyAttestation(chain, {
       ...options,
@@ -158,7 +158,7 @@ export const assert = async (
   } catch (e) {
     return { status: 400, body: { ok: false, error: errorMessage(e) } };
   }
-  const report = describeChain(chain);
+  const report = describeChain(chain, new Date(now()));
   const requestHash = crypto.createHash('sha256').update(clientData).digest('hex');
   try {
     const verified = await verifyAssertion(
