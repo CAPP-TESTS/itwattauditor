@@ -40,15 +40,22 @@ export type AttestationPolicy = {
    * None by default.
    */
   iodeOsBootKeys?: ReadonlySet<string>;
+  /**
+   * Additional verified boot keys (hex, case insensitive) of self-signed OSes trusted by the operator of
+   * the backend, e.g. for tests with an OS which doesn't publish a signed list. None by default.
+   */
+  extraBootKeys?: ReadonlySet<string>;
 };
 
 /**
  * The operating system which has been verified:
  * - stock: the OS signed by the device manufacturer (verified boot state `Verified`);
  * - grapheneos: GrapheneOS (verified boot state `SelfSigned` with an allowed verified boot key);
- * - iodeos: iodéOS (verified boot state `SelfSigned` with a verified boot key of the list signed by iodé).
+ * - iodeos: iodéOS (verified boot state `SelfSigned` with a verified boot key of the list signed by iodé);
+ * - custom: an OS with a verified boot key configured by the operator (verified boot state `SelfSigned`
+ *   with a key of {@link AttestationPolicy.extraBootKeys}).
  */
-export type VerifiedOs = 'stock' | 'grapheneos' | 'iodeos';
+export type VerifiedOs = 'stock' | 'grapheneos' | 'iodeos' | 'custom';
 
 /**
  * Error thrown when an attestation record doesn't satisfy the {@link AttestationPolicy}.
@@ -157,6 +164,9 @@ export const evaluateAttestationPolicy = (
       }
       if (policy.iodeOsBootKeys?.has(normalizeHex(rootOfTrust.verifiedBootKey))) {
         return 'iodeos';
+      }
+      if (policy.extraBootKeys?.has(normalizeHex(rootOfTrust.verifiedBootKey))) {
+        return 'custom';
       }
       throw new AttestationPolicyError(
         `Verified boot key is not allowed: ${rootOfTrust.verifiedBootKey}`

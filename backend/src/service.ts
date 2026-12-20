@@ -51,6 +51,7 @@ const getDeps = async (deps?: ServiceDeps) => {
     signatureDigests: resolved.config.signatureDigests,
     trustedSelfSignedBootKeys: grapheneOs?.getKeys() ?? new Set(),
     iodeOsBootKeys: iodeOs?.getKeys() ?? new Set(),
+    extraBootKeys: new Set(resolved.config.extraTrustedBootKeys ?? []),
     ...resolved.verificationOptions,
   };
   return { ...resolved, options, now: resolved.now ?? Date.now };
@@ -226,6 +227,10 @@ export const getStatus = async (deps?: ServiceDeps): Promise<JsonResponse> => {
       iodeOsAllowlist: iodeOs && {
         timestamp: iodeOs.getTimestamp(),
         keys: iodeOs.getKeys().size,
+      },
+      extraTrustedBootKeys: {
+        keys: resolved.config.extraTrustedBootKeys?.length ?? 0,
+        ignored: resolved.config.ignoredExtraTrustedBootKeys ?? [],
       },
     },
   };

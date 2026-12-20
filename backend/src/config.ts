@@ -14,6 +14,10 @@ export type Config = {
   signatureDigests: string[];
   /** Validity of the challenges in seconds. */
   challengeTtlSeconds: number;
+  /** Additional verified boot keys (hex) of self-signed OSes trusted by the operator, see the README. */
+  extraTrustedBootKeys?: string[];
+  /** Values of EXTRA_TRUSTED_BOOT_KEYS ignored because they are not SHA-256 fingerprints. */
+  ignoredExtraTrustedBootKeys?: string[];
 };
 
 export const DEFAULT_PACKAGE_NAME = 'it.capptests.itwattauditor';
@@ -25,6 +29,35 @@ const list = (value: string | undefined) =>
     .split(',')
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
+
+const VERIFIED_BOOT_KEY = /^[0-9a-f]{64}$/;
+
+const warnedBootKeys = new Set<string>();
+
+/**
+ * Parses the additional verified boot keys: SHA-256 fingerprints (hex), comma separated, with or
+ * without colons. A value which is not a SHA-256 fingerprint is ignored, logged once and reported by
+ * /api/status, so that it doesn't affect the other keys and the other verifications.
+ * @param value - The value of EXTRA_TRUSTED_BOOT_KEYS.
+ * @returns the lowercase keys and the ignored values.
+ */
+const parseBootKeys = (value: string | undefined) => {
+  const keys: string[] = [];
+  const ignored: string[] = [];
+  for (const key of list(value)) {
+    const normalized = key.replace(/:/g, '').toLowerCase();
+    if (VERIFIED_BOOT_KEY.test(normalized)) {
+      keys.push(normalized);
+    } else {
+      ignored.push(key);
+      if (!warnedBootKeys.has(key)) {
+        warnedBootKeys.add(key);
+        console.warn(`EXTRA_TRUSTED_BOOT_KEYS: ignored invalid SHA-256 fingerprint: ${key}`);
+      }
+    }
+  }
+  return { keys, ignored };
+};
 
 /**
  * Reads the configuration. SERVER_SECRET is required on Vercel: without it each serverless instance
@@ -46,6 +79,7 @@ export const getConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     devSecret ??= crypto.randomBytes(32);
     secret = devSecret;
   }
+  const extraBootKeys = parseBootKeys(env.EXTRA_TRUSTED_BOOT_KEYS);
   return {
     secret,
     packageNames: list(env.ANDROID_PACKAGE_NAMES).length
@@ -56,6 +90,8 @@ export const getConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
       digest.replace(/:/g, '').toLowerCase()
     ),
     challengeTtlSeconds: Number(env.CHALLENGE_TTL_SECONDS) || 300,
+    extraTrustedBootKeys: extraBootKeys.keys,
+    ignoredExtraTrustedBootKeys: extraBootKeys.ignored,
   };
 };
 
