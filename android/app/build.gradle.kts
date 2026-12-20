@@ -17,8 +17,8 @@ android {
         // Hardware key attestation is available on devices launched with Android 8.0 or later
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         // Default backend URL, e.g. ./gradlew assembleDebug -Pitwattauditor.serverUrl=https://example.vercel.app
         buildConfigField(
             "String",
