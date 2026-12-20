@@ -64,10 +64,11 @@ The report also describes the **provenance of the chain** (`chain`, `backend/src
 
 ## Exporting the attestation chains
 
-Every step (_registration, assertion, local attestation_) is recorded in the app private storage. **Share ZIP** and **Save ZIP…** export them as a ZIP file:
+Every step (_registration, assertion, local attestation_) is recorded in the app private storage, also when it fails with an error (_from version 0.1.1_). **Share ZIP** and **Save ZIP…** export them as a ZIP file:
 
-- `device.json`: device model, OS build fingerprint, security patch, capabilities and app signing certificate digests (no hardware identifiers)
+- `device.json`: device model, OS build fingerprint, security patch, SoC, capabilities, the state reported by the bootloader (`bootState`: verified boot state, lock state, vbmeta digest) and app signing certificate digests (no hardware identifiers)
 - one folder per step with `cert_N.der` (from the attested key `cert_0`; with an attest key, `cert_1` is the attest key certificate), `chain.pem` and `step.json` (challenge, request and backend response)
+- a failed step has the `-failed` suffix: its `step.json` has the `phase` where it stopped (_challenge, signature, key generation, backend request_) and the `error`, with class, message, causes, the errors of the fallbacks which failed before (_e.g. StrongBox or app attest key_), the Keystore error code (_Android 13+_) and the first stack frames, plus the chain and the request only if they were generated before. This is meant for the devices whose TEE doesn't produce a key attestation, e.g. some Qualcomm devices relocked with a custom AVB key: the error tells where the attestation fails
 
 \
 The ZIP is created only on the device and leaves it only when the user shares it (_e.g. by email or instant-messagin_) or saves it (_e.g. in Downloads_). The chains are not stored on the server, because:

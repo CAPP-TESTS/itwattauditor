@@ -14,7 +14,8 @@ import java.util.TimeZone
 /**
  * A step of a test session (registration, assertion or local attestation) with the generated
  * certificate chain, the request and the backend response, kept in the app private storage so that
- * they can be exported later.
+ * they can be exported later. A failed step has the [error] which stopped it, see [ErrorReport], and the
+ * [phase] where it occurred, with the chain and the request only if they were generated before.
  */
 data class StepRecord(
     val id: String,
@@ -26,6 +27,8 @@ data class StepRecord(
     val request: JSONObject?,
     val response: JSONObject?,
     val httpStatus: Int?,
+    val phase: String? = null,
+    val error: JSONObject? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -37,6 +40,8 @@ data class StepRecord(
         .put("request", request ?: JSONObject.NULL)
         .put("response", response ?: JSONObject.NULL)
         .put("httpStatus", httpStatus ?: JSONObject.NULL)
+        .put("phase", phase ?: JSONObject.NULL)
+        .put("error", error ?: JSONObject.NULL)
 
     companion object {
         fun fromJson(json: JSONObject) = StepRecord(
@@ -49,6 +54,8 @@ data class StepRecord(
             request = json.optJSONObject("request"),
             response = json.optJSONObject("response"),
             httpStatus = if (json.isNull("httpStatus")) null else json.getInt("httpStatus"),
+            phase = if (json.isNull("phase")) null else json.optString("phase"),
+            error = json.optJSONObject("error"),
         )
 
         fun encodeChain(chain: List<X509Certificate>) =

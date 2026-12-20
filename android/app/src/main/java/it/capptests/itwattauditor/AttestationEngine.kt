@@ -56,6 +56,8 @@ class AttestationEngine(private val context: Context) {
         val usedAttestKey: Boolean,
         val strongBox: Boolean,
         val fallbackReason: String? = null,
+        /** The error which caused the fallback, if any, see [ErrorReport]. */
+        val fallbackError: Throwable? = null,
     )
 
     fun capabilities(): Capabilities {
@@ -86,8 +88,17 @@ class AttestationEngine(private val context: Context) {
                 // Some devices declare the app attest key feature without a working implementation
                 Log.w(TAG, "Attest key generation failed, generating the key without attest key", e)
                 reset()
-                return generate(HARDWARE_KEY_ALIAS, challengeBytes, null)
-                    .copy(fallbackReason = "Attest key generation failed: ${e.message}")
+                val attestation = try {
+                    generate(HARDWARE_KEY_ALIAS, challengeBytes, null)
+                } catch (e2: Exception) {
+                    // Keep the attest key error in the export, as it may explain the second one
+                    e2.addSuppressed(e)
+                    throw e2
+                }
+                return attestation.copy(
+                    fallbackReason = "Attest key generation failed: ${e.message}",
+                    fallbackError = e,
+                )
             }
         }
         return generate(HARDWARE_KEY_ALIAS, challengeBytes, null)
@@ -156,6 +167,7 @@ class AttestationEngine(private val context: Context) {
         }
         val strongBox = hasStrongBox()
         var fallbackReason: String? = null
+        var fallbackError: Throwable? = null
         val usedStrongBox = try {
             build(strongBox)
             strongBox
@@ -163,16 +175,23 @@ class AttestationEngine(private val context: Context) {
             if (!strongBox) throw e
             Log.w(TAG, "StrongBox key generation failed, retrying with the TEE", e)
             fallbackReason = "StrongBox generation failed: ${e.message}"
+            fallbackError = e
             deleteQuietly(alias)
-            build(false)
+            try {
+                build(false)
+            } catch (e2: Exception) {
+                e2.addSuppressed(e)
+                throw e2
+            }
             false
         }
-        return Attestation(chainOf(alias, ATTEST_KEY_ALIAS), true, usedStrongBox, fallbackReason)
+        return Attestation(chainOf(alias, ATTEST_KEY_ALIAS), true, usedStrongBox, fallbackReason, fallbackError)
     }
 
     private fun generate(alias: String, challenge: ByteArray, attestKeyAlias: String?): Attestation {
         val strongBox = hasStrongBox()
         var fallbackReason: String? = null
+        var fallbackError: Throwable? = null
         val usedStrongBox = try {
             generateKey(alias, challenge, strongBox, attestKeyAlias, KeyProperties.PURPOSE_SIGN)
             strongBox
@@ -180,10 +199,16 @@ class AttestationEngine(private val context: Context) {
             if (!strongBox) throw e
             Log.w(TAG, "StrongBox key generation failed, retrying with the TEE", e)
             fallbackReason = "StrongBox generation failed: ${e.message}"
+            fallbackError = e
             deleteQuietly(alias)
             // The attest key must have the same security level of the attested key: a StrongBox
             // generation also fails when the attest key has been generated in the TEE
-            generateKey(alias, challenge, false, attestKeyAlias, KeyProperties.PURPOSE_SIGN)
+            try {
+                generateKey(alias, challenge, false, attestKeyAlias, KeyProperties.PURPOSE_SIGN)
+            } catch (e2: Exception) {
+                e2.addSuppressed(e)
+                throw e2
+            }
             false
         }
         return Attestation(
@@ -191,6 +216,7 @@ class AttestationEngine(private val context: Context) {
             attestKeyAlias != null,
             usedStrongBox,
             fallbackReason,
+            fallbackError,
         )
     }
 
@@ -261,14 +287,6 @@ class AttestationEngine(private val context: Context) {
         return if (level > 0) level else Build.VERSION.SDK_INT
     }
 
-    private fun readSystemProperty(name: String): String? = try {
-        @Suppress("PrivateApi")
-        Class.forName("android.os.SystemProperties")
-            .getMethod("get", String::class.java)
-            .invoke(null, name) as? String
-    } catch (e: Exception) {
-        null
-    }
 
     private fun deleteQuietly(alias: String) {
         try {
@@ -279,6 +297,19 @@ class AttestationEngine(private val context: Context) {
     }
 
     companion object {
+        /**
+         * Reads a system property on a best effort basis, e.g. those set by the bootloader.
+         * @return the value, or null if it is empty or can't be read.
+         */
+        fun readSystemProperty(name: String): String? = try {
+            @Suppress("PrivateApi")
+            (Class.forName("android.os.SystemProperties")
+                .getMethod("get", String::class.java)
+                .invoke(null, name) as? String)?.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) {
+            null
+        }
+
         private const val TAG = "AttestationEngine"
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
         const val HARDWARE_KEY_ALIAS = "itwattauditor-hardware-key"
